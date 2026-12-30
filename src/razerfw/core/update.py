@@ -256,6 +256,9 @@ def _update_locked(
     # landing on the entry command is as bad as one landing mid-flash, and the
     # restart is in a `finally` so a crash can never leave a machine with
     # OpenRazer down (invariant 7).
+    if entry.driver == "basilisk":
+        if device.usb_id != entry.usb_id or any(is_bootloader_id(d.usb_id) for d in detect()):
+            raise UpdateError("expected the wired Basilisk and no existing bootloader")
     stopped_daemon = stop()
     restart_warning = ""
     try:
@@ -271,6 +274,7 @@ def _update_locked(
         # this same process would fail exactly as another process's would.
         node = getattr(bootloader.usbfs, "node", None)
         result = recover(
+            expected_usb_id=entry.usb_id,
             index=index,
             allow_untested=allow_untested,
             confirm=True,

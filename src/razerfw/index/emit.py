@@ -38,6 +38,8 @@ def _blob_mapping(blob: Blob) -> dict:
         "source": blob.source.value,
         "transport": blob.transport.value,
     }
+    if blob.resource_usb_id is not None:
+        out["resource_usb_id"] = blob.resource_usb_id
     if blob.path is not None:
         out["path"] = blob.path
     if blob.encoding is not None:

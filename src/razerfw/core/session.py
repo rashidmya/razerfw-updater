@@ -87,6 +87,10 @@ def read_version_layered(device: DetectedDevice, entry: IndexEntry) -> Version:
     is silent and in the unsafe direction. The write path must call
     `read_version_over_hidraw` directly.
     """
+    # OpenRazer 3.12.4 only exposes two components and queries the mouse
+    # even on a standalone HyperPolling receiver. Never mix firmware targets.
+    if entry.driver in {"mouse87", "basilisk"}:
+        return read_version_over_hidraw(device, entry)
     version = firmware_from_dbus(device)
     if version is not None:
         return version

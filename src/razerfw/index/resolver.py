@@ -22,11 +22,8 @@ def resolve(index: Index, device: DetectedDevice) -> IndexEntry | None:
 #: those devices before the RE, and the guess was wrong -- but it is a real
 #: Razer bootloader ID for other hardware, so it stays.
 #:
-#: This set carries more weight than it looks like it should. Neither of our
-#: devices has a `bootloader_usb_id` in the index, because the value is
-#: vendor-declared and has never been observed on a bus, so `resolve_bootloader`
-#: cannot match one. That makes this set the only thing standing between a
-#: stranded device and `check` reporting `unknown device`.
+#: A shared bootloader PID still identifies DFU mode even when the application
+#: cannot be resolved without a direct Identify query.
 GENERIC_BOOTLOADER_IDS = frozenset({"1532:110d", "1532:110e"})
 
 
@@ -41,7 +38,6 @@ def resolve_bootloader(index: Index, device: DetectedDevice) -> IndexEntry | Non
     A device in bootloader mode presents a different PID from its normal one and
     will not answer standard firmware-version queries.
     """
-    for entry in index.devices:
-        if entry.bootloader_usb_id and entry.bootloader_usb_id.lower() == device.usb_id:
-            return entry
-    return None
+    # A shared PID is not an application identity. Recover uses DFU Identify.
+    matches = [e for e in index.devices if e.bootloader_usb_id == device.usb_id]
+    return matches[0] if len(matches) == 1 else None

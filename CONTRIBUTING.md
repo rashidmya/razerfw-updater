@@ -15,20 +15,20 @@ differently depending on your device:
    contribution's *inventory report* is the head start for whoever does it, and
    they don't need to own your device.
 2. **The protocol** (family flash support): how razerfw talks to your device
-   during a flash. This is per-family, not per-device, and today exactly one
-   family has one:
+   during a flash. This is per-family, not per-device, with the following coverage.
 
    | index `driver` | typical hardware | flash path |
    |---|---|---|
    | `ornata` | `razerkbd`-family keyboards | implemented; wire-proven on **one** device |
    | `standard` | mice and mouse receivers | **none** |
+   | `basilisk` | Basilisk V3 Pro wired (00aa) | experimental HID DFU |
+   | `mouse87` | HyperPolling Wireless Dongle | **none** |
    | `kraken` | Airoha headsets | **none** |
 
    That table is not a trust tier — it is what the code can do at all. Both
    write commands, `update` and `recover`, refuse any family whose driver has
    not overridden `enter_bootloader`, whatever the entry's trust says
-   (`supports_bootloader_entry` in `src/razerfw/drivers/registry.py`), and only
-   `OrnataDriver` has. On a `standard` or `kraken` device you get
+   (`supports_bootloader_entry` in `src/razerfw/drivers/registry.py`), as implemented by `OrnataDriver` and inherited by `BasiliskDriver`. On a `standard` or `kraken` device you get
    *"razerfw has no flash protocol for the ... device family"* and no flag
    relaxes it — which also means razerfw has no way to *rescue* a device of
    those families if something else strands it in a bootloader. The
@@ -61,7 +61,7 @@ You need: the device plugged in, device access (the udev rule under the README's
 read-write, like every other direct read), and two facts about your device's
 family.
 
-- **`--driver`** — the family driver, one of `standard`, `ornata`, `kraken`
+- **`--driver`** — the family driver, one of `basilisk`, `standard`, `mouse87`, `ornata`, `kraken`
   (`src/razerfw/drivers/registry.py`). `standard` for mice and anything else
   speaking Razer's standard 90-byte report; `kraken` for headsets, which speak
   a different report entirely; `ornata` for keyboards.
@@ -72,9 +72,13 @@ family.
   rather than two. The same keyboard reads `2.01.00` under `ornata` and `2.0`
   under `standard` — and an index holding a three-part version would then call
   an up-to-date keyboard outdated, forever. For a keyboard, `ornata` is the
-  right answer, and it is also the only driver with a flash path.
+  right answer.
 
-  ⚠ `0x87` has only ever been observed on the Ornata V3 X's family. If
+  Use `basilisk` for 1532:00aa (0x1f) and `mouse87` for
+  1532:00b3 (0xff). Both require direct hidraw access for all three version
+  bytes. On 00b3, 0x1f queries the paired mouse.
+
+  If
   `--driver ornata` fails the verification read on your keyboard but
   `--driver standard` succeeds, **do not just take the one that worked** —
   that is exactly the difference above, and it deserves an issue rather than a

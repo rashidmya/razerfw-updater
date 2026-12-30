@@ -54,6 +54,17 @@ def select_usb_blob(entry: IndexEntry, blobs: tuple[Blob, ...]) -> Blob:
             f"{entry.usb_id}: blob {blob.role!r} has no load address, so there is "
             "nowhere to write it -- the flash commands take absolute addresses"
         )
+    if entry.driver == "basilisk" or entry.usb_id == "1532:00aa":
+        if not (
+            entry.driver == "basilisk"
+            and entry.usb_id == entry.flash_usb_id == "1532:00aa"
+            and entry.bootloader_usb_id == "1532:110e"
+            and entry.transaction_id == 0x1F
+            and blob.role == "mouse"
+            and blob.line_key == "Dev2FWLine"
+            and blob.start_address == 0x27000
+        ):
+            raise PayloadError("unexpected Basilisk wired target or image layout")
     return blob
 
 
@@ -84,4 +95,6 @@ def fetch_verified_image(
             f"{entry.usb_id}: extracted image sha256 {actual} does not match the "
             f"index ({blob.sha256.lower()}); refusing to write"
         )
+    if entry.driver == "basilisk" and len(image) != 151692:
+        raise PayloadError("unexpected Basilisk image length; refusing to erase")
     return image

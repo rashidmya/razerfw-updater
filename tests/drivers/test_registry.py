@@ -69,13 +69,13 @@ def test_the_shipped_ornata_entry_uses_the_ornata_driver():
 # --- supports_bootloader_entry: the gate both write commands share ---
 
 
-def test_only_ornata_has_a_flash_path():
+def test_only_ornata_and_basilisk_have_a_flash_path():
     """The whole safety claim in one line. If a future driver overrides
     `enter_bootloader` this test fails, which is correct: adding a write path
     for a family is a maintainer decision (CLAUDE.md constraint 7), not
     something that should land quietly on the back of a refactor."""
     flashable = {name for name in _DRIVERS if supports_bootloader_entry(name)}
-    assert flashable == {"ornata"}
+    assert flashable == {"ornata", "basilisk"}
 
 
 def test_an_unknown_driver_name_has_no_flash_path():
@@ -95,4 +95,4 @@ def test_the_shipped_standard_and_kraken_entries_have_no_flash_path():
         entry.usb_id for entry in index.devices
         if not supports_bootloader_entry(entry.driver)
     }
-    assert unflashable == {"1532:0576", "1532:0577", "1532:009c"}
+    assert unflashable == {"1532:0576", "1532:0577", "1532:009c", "1532:00b3"}

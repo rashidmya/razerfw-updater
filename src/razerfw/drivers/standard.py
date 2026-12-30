@@ -42,11 +42,11 @@ class StandardDriver(RazerDriver):
     #: as a DriverError instead of reporting a wrong version.
     _DELAY_S = 0.031
 
-    def read_version(self) -> Version:
+    def _query_version(self, command: int, size: int) -> RazerReport:
         request = RazerReport(
             command_class=_COMMAND_CLASS,
-            command_id=_COMMAND_ID,
-            data_size=_DATA_SIZE,
+            command_id=command,
+            data_size=size,
             transaction_id=self.transaction_id,
         )
         try:
@@ -73,11 +73,15 @@ class StandardDriver(RazerDriver):
                 f"({describe_status(response.status)}), "
                 f"expected {_STATUS_SUCCESSFUL:#04x}"
             )
-        if (response.command_class, response.command_id) != (_COMMAND_CLASS, _COMMAND_ID):
+        if (response.command_class, response.command_id) != (_COMMAND_CLASS, command):
             raise DriverError(
                 "response does not echo the request command "
                 f"({response.command_class:#04x}/{response.command_id:#04x})"
             )
+        return response
+
+    def read_version(self) -> Version:
+        response = self._query_version(_COMMAND_ID, _DATA_SIZE)
         # unpack() zero-pads arguments to 80 bytes, so without this an ACK
         # carrying no payload would read as firmware "0.0" -- a device error
         # dressed up as a plausible version that `check` would call outdated.
@@ -91,4 +95,19 @@ class StandardDriver(RazerDriver):
             # kraken.py and to keep parse()'s Version|None honest without a
             # cast -- do not burn time trying to cover it.
             raise DriverError(f"could not parse version from bytes {major}, {minor}")
+        return parsed
+
+
+class ExtendedMouseDriver(StandardDriver):
+    """Three-component GetFWVersion on the two verified mouse-family targets."""
+
+    def read_version(self) -> Version:
+        response = self._query_version(0x87, 8)
+        if response.transaction_id != self.transaction_id:
+            raise DriverError("version response addressed a different firmware target")
+        if response.data_size < 3:
+            raise DriverError(f"response carried {response.data_size} argument bytes, need 3")
+        major, minor, patch = response.arguments[:3]
+        parsed = Version.parse(f"{major}.{minor:02d}.{patch:02d}")
+        assert parsed is not None
         return parsed

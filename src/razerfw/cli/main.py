@@ -248,6 +248,7 @@ def _update(args) -> int:
     """
     from razerfw.core import update as update_module
     from razerfw.core.flash import FlashError
+    from razerfw.core.recover import RecoverError
     from razerfw.drivers.base import DriverError
     from razerfw.index.resolver import is_bootloader_id, resolve, resolve_bootloader
     from razerfw.openrazer.sysfs import battery_from_sysfs
@@ -292,7 +293,7 @@ def _update(args) -> int:
             battery_percent=battery_from_sysfs(device),
             progress=_progress_printer() if args.confirm_flash else None,
         )
-    except (update_module.UpdateError, LockError) as exc:
+    except (update_module.UpdateError, RecoverError, LockError) as exc:
         print(f"update: {exc}", file=sys.stderr)
         return EXIT_ATTENTION
     except (FlashError, DriverError) as exc:
@@ -334,6 +335,7 @@ def _recover(args) -> int:
 
     try:
         result = recover_module.run_recover(
+            expected_usb_id=args.expect_device,
             index=index,
             allow_untested=args.allow_untested,
             confirm=args.confirm_flash,
@@ -959,6 +961,10 @@ today means keyboards. Bootloader PIDs are shared across families, so
 device it is and refuses if the answer is a family it cannot drive.
 """,
     )
+    recover_parser.add_argument(
+        "--expect-device", type=str.lower, metavar="VID:PID",
+        help="require this application ID from DFU Identify (mandatory for Basilisk writes)",
+    )
     recover_parser.add_argument("selector", nargs="?", help=f"device to target: {SELECTOR_FORMS}")
     recover_parser.add_argument(
         "--confirm-flash", action="store_true",
@@ -969,7 +975,7 @@ device it is and refuses if the answer is a family it cannot drive.
         help="permit a device the index marks 'untested' -- nobody has ever "
              "completed a flash of it with razerfw, so you would be the first "
              "person to run this reverse-engineered protocol against that "
-             "hardware. A bricked device is a real possibility.",
+             "hardware. You could end up with a bricked device.",
     )
 
     # A separate command rather than a flag on `update`, so the flash path can
@@ -1047,7 +1053,7 @@ placeholders. Leave trust: untested.
     )
     contribute_parser.add_argument(
         "--driver", required=True,
-        help="family driver name (kraken, ornata, standard); see CONTRIBUTING.md",
+        help="family driver name (basilisk, kraken, mouse87, ornata, standard); see CONTRIBUTING.md",
     )
     contribute_parser.add_argument(
         "--transaction-id", required=True, metavar="0xNN",

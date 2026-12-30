@@ -63,6 +63,9 @@ def test_the_shipped_hash_is_reproducible_from_the_real_updater(indexed):
     """
     entry, release, blob = indexed
     available = [root for root in CACHE_ROOTS if root.is_dir()]
+    verified = Path.home() / ".cache/razerfw" / f"verify-{release.sha256}"
+    if verified.is_dir():
+        available.insert(0, verified)
     if not available:
         pytest.skip("no cached updaters; see this module's docstring")
 

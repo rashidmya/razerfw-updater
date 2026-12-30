@@ -94,6 +94,7 @@ def run_recover(
     *,
     allow_untested: bool,
     confirm: bool,
+    expected_usb_id: str | None = None,
     selector: str | None = None,
     cache_dir: Path = DEFAULT_CACHE,
     detect: Callable[[], list[DetectedDevice]] | None = None,
@@ -116,7 +117,7 @@ def run_recover(
     dry run worth anything: it identifies the device, resolves the entry,
     downloads and checksums the image, and stops at the boundary.
 
-    `read_version` defaults to `None`, meaning "skip the post-flash
+    `read_version` defaults to `None`, meaning (except for the wired Basilisk) "skip the post-flash
     confirmation" -- a caller that wants it passes something shaped like
     `core/session.py`'s `read_version_layered`.
     """
@@ -132,7 +133,7 @@ def run_recover(
     with lock():
         return _recover_locked(
             index, allow_untested=allow_untested, confirm=confirm,
-            selector=selector,
+            selector=selector, expected_usb_id=expected_usb_id,
             cache_dir=cache_dir, detect=detect, open_driver=open_driver,
             verify_interface=verify_interface,
             download=download, extract=extract, stop=stop, start=start,
@@ -146,6 +147,7 @@ def _recover_locked(
     *,
     allow_untested: bool,
     confirm: bool,
+    expected_usb_id: str | None,
     selector: str | None,
     cache_dir: Path,
     detect: Callable[[], list[DetectedDevice]],
@@ -205,6 +207,14 @@ def _recover_locked(
     driver = open_driver(device, _bootloader_entry_stub(index))
     reported_pid = driver.identify_bootloader()
     reported_usb_id = f"{device.vendor_id:04x}:{reported_pid:04x}"
+
+    if expected_usb_id is not None and reported_usb_id != expected_usb_id:
+        raise RecoverError(f"expected {expected_usb_id}, bootloader reported {reported_usb_id}")
+    if reported_usb_id == "1532:00aa" and device.usb_id != "1532:110e":
+        raise RecoverError("unexpected Basilisk bootloader USB ID")
+
+    if reported_usb_id == "1532:00aa" and confirm and expected_usb_id is None:
+        raise RecoverError("wired Basilisk recovery requires --expect-device 1532:00aa")
 
     entry = next((e for e in index.devices if e.usb_id == reported_usb_id), None)
     if entry is None:
@@ -327,6 +337,10 @@ def _recover_locked(
     record.note(f"returned as {returned.usb_id}")
 
     version_note = ""
+    if entry.driver == "basilisk" and read_version is None:
+        from razerfw.core.session import read_version_over_hidraw
+
+        read_version = read_version_over_hidraw
     if read_version is not None:
         try:
             # wait_for_flashable_device's postcondition (a verified control
@@ -337,6 +351,8 @@ def _recover_locked(
             flashable = wait_flashable(entry.usb_id, detect=detect)
             version = read_version(flashable, entry)
             record.note(f"version after flash: {version}")
+            if entry.driver == "basilisk" and version != release.version:
+                raise RecoverError(f"read {version}, expected {release.version}")
             if version != release.version:
                 version_note = (
                     f"; WARNING: unexpected version after a clean flash: read "
@@ -346,6 +362,11 @@ def _recover_locked(
                 )
         except Exception as exc:  # noqa: BLE001 - a failed confirmation is not a failed flash
             record.note(f"version after flash could not be read: {exc}")
+            if entry.driver == "basilisk":
+                raise RecoverError(
+                    f"Image verified but firmware version unconfirmed ({exc}). "
+                    "Check the wired mouse before retrying."
+                ) from exc
 
     return RecoverResult(
         device, entry, reported_usb_id, flashed=True,
@@ -368,7 +389,7 @@ def _bootloader_entry_stub(index: Index) -> IndexEntry:
     that would silently depend on file ordering.
     """
     for entry in index.devices:
-        if entry.driver == "ornata":
+        if entry.driver in {"ornata", "basilisk"}:
             return entry
     raise RecoverError(
         "the index contains no entry using a driver that speaks the bootloader "

@@ -5,7 +5,11 @@ from __future__ import annotations
 from razerfw.drivers.base import RazerDriver
 from razerfw.drivers.kraken import KrakenDriver
 from razerfw.drivers.ornata import OrnataDriver
-from razerfw.drivers.standard import StandardDriver
+from razerfw.drivers.standard import ExtendedMouseDriver, StandardDriver
+
+
+class BasiliskDriver(ExtendedMouseDriver, OrnataDriver):
+    """Use the mouse's transaction-checked version query and shared HID DFU."""
 
 
 class UnknownDriverError(Exception):
@@ -24,10 +28,11 @@ _DRIVERS: dict[str, type[RazerDriver]] = {
     # keyboard reads `2.01.00` here and `2.0` under `standard`. That changes
     # what `check` reports: a keyboard indexed as `standard` against a
     # three-part indexed version reads short and compares as outdated forever.
-    # `0x87` has only been observed on this family, which is why the override
-    # is here and not on the base class.
+    # mouse87 also reads three components but has no DFU implementation.
     "ornata": OrnataDriver,
     "standard": StandardDriver,
+    "basilisk": BasiliskDriver,
+    "mouse87": ExtendedMouseDriver,
 }
 
 
@@ -45,8 +50,8 @@ def supports_bootloader_entry(driver_name: str) -> bool:
     """Has this family's flash protocol actually been reversed and implemented?
 
     `RazerDriver.enter_bootloader` raises `NotImplementedError`, so a family
-    that has not overridden it has no flash path at all. Today only
-    `OrnataDriver` has: `standard` (mice) and `kraken` (Airoha headsets) both
+    that has not overridden it has no flash path at all. The wired Basilisk
+    inherits Ornata DFU. `standard`, `mouse87` and `kraken` still
     answer False, which is what keeps every write path off the DeathAdder
     receiver and the BlackShark **structurally**, with no safety flag in index
     data that a contributor could set wrong.

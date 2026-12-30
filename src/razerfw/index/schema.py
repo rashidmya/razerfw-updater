@@ -142,7 +142,7 @@ def _require_list(raw: dict, key: str, path: Path, context: str) -> list:
 #: Drivers that cannot talk to a device without knowing its transaction ID.
 #: Deliberately a name string, not an import from drivers/ — the index must stay
 #: loadable without importing the driver layer.
-_TRANSACTION_ID_REQUIRED = frozenset({"standard"})
+_TRANSACTION_ID_REQUIRED = frozenset({"standard", "mouse87", "basilisk"})
 
 
 def _transaction_id(raw: dict, path: Path, usb_id: str, driver: str) -> int | None:
@@ -342,6 +342,7 @@ class Blob:
     line_key: str | None = None        # required when encoding is INTEL_HEX_LINES
     count_key: str | None = None       # required when encoding is INTEL_HEX_LINES
     key: str | None = None             # required when encoding is RAW
+    resource_usb_id: str | None = None  # VID/PID in a per-device resource table
 
 
 @dataclass(frozen=True)
@@ -464,6 +465,9 @@ class Index:
 
         blobs_raw = _require_list(entry, "blobs", path, where)
         blobs = tuple(Index._blob(b, path, where) for b in blobs_raw)
+        for blob in blobs:
+            if blob.resource_usb_id is not None and blob.resource_usb_id != usb_id:
+                raise IndexError_(f"{path}: {where}: resource_usb_id must match the device")
 
         return FirmwareRelease(
             version=parsed,
@@ -498,6 +502,8 @@ class Index:
         role = _require_str(b, "role", path, where)
         sha256 = _require_sha256(b, "sha256", path, where)
         if source is BlobSource.SFX:
+            if "resource_usb_id" in b:
+                raise IndexError_(f"{path}: {where}: resource_usb_id requires a resource blob")
             return Blob(
                 role=role,
                 sha256=sha256,
@@ -542,5 +548,6 @@ class Index:
             transport=transport,
             encoding=encoding,
             start_address=_start_address(b, path, where, encoding),
+            resource_usb_id=_optional_str(b, "resource_usb_id", path, where, default=None),
             **encoding_fields,
         )

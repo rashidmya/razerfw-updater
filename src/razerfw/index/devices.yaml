@@ -237,3 +237,56 @@ devices:
             line_key: "Dev2FWLine"
             count_key: "Dev2FWLineNum"  # 1237 -- a LINE count, not a byte size
             sha256: "abb2f88b97d1bc964c37e50b5af36e16084a0b85d5fe723372286ba4dfffc00a"
+
+  - name: Razer Basilisk V3 Pro (wired)
+    usb_id: "1532:00aa"
+    driver: basilisk
+    flash_usb_id: "1532:00aa"
+    bootloader_usb_id: "1532:110e"
+    transaction_id: "0x1f"
+    trust: untested
+    notes: >-
+      RZ01-04620 on its USB cable. The bundled 00ab receiver and the
+      35K model have different PIDs. GetFWVersion returns three components.
+    firmware:
+      - version: "2.00.03"
+        url: "https://dl.razerzone.com/drivers/BasiliskV3Pro/win/BasiliskV3Pro_00AB00AA_FirmwareUpdater_v2.00.03_r1.exe"
+        sha256: "de1681fc50bf71201b0a5483e43fab603b126bdd45d77f95f9466bc430bcca6d"
+        blobs:
+          - role: mouse
+            source: resource
+            encoding: intel_hex_lines
+            start_address: "0x00027000"
+            line_key: Dev2FWLine
+            count_key: Dev2FWLineNum
+            sha256: "7dec3d1e6d3c744d87dc736f82df1e1e2c074fa4a2990b915f8543abb8dfc895"
+
+  - name: Razer HyperPolling Wireless Dongle
+    usb_id: "1532:00b3"
+    driver: mouse87
+    transaction_id: "0xff"
+    trust: untested
+    notes: >-
+      Read the receiver itself with 0xff. The 0x1f query addresses the
+      wireless peripheral and can time out even when the receiver responds.
+    firmware:
+      - version: "2.00.02"
+        url: "https://dl.razerzone.com/drivers/HyperPollingDevice/win/RazerHyperPollingDeviceFirmwareUpdater_v1.00.00_r9.exe"
+        sha256: "de4a5513bd7223f45a355dfd84bc247177a38f9e976d885945c4c6d0f67544d3"
+        blobs:
+          - role: dongle_dev
+            source: resource
+            resource_usb_id: "1532:00b3"
+            encoding: intel_hex_lines
+            start_address: "0x20000000"
+            line_key: DevFWLine
+            count_key: DevFWLineNum
+            sha256: "5781360c034bb7ec09b67b9d970abf28ceb49a3b2e09892da71b66d0bb405747"
+          - role: dongle_flash
+            source: resource
+            resource_usb_id: "1532:00b3"
+            encoding: intel_hex_lines
+            start_address: "0x20000000"
+            line_key: FlashFWLine
+            count_key: FlashFWLineNum
+            sha256: "4ae85157aec2ef88e026ff4d3bdf39487f5343eb548bca37dc8c1845be5a3fe1"

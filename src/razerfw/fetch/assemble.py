@@ -48,14 +48,22 @@ class AssembleError(Exception):
     """Raised when an image cannot be rebuilt from the updater's resources."""
 
 
+def _matches_device(resources: dict[str, object], blob: Blob) -> bool:
+    if blob.resource_usb_id is None:
+        return True
+    vid, pid = resources.get("VID"), resources.get("PID")
+    return (isinstance(vid, str) and isinstance(pid, str)
+            and f"{vid}:{pid}".lower() == blob.resource_usb_id)
+
+
 def find_resources_files(root: Path, blob: Blob) -> list[Path]:
     """Every `.resources` file under `root` that carries this blob's keys.
 
     Chosen by *content* rather than by a name in the index: the three updaters
     name theirs differently (`BSUpdater.resources`, `DeviceUpdater.resources`)
     and the file that matters is simply the one holding the keys this blob
-    names. That is self-validating, and it means a new device needs no extra
-    index field.
+    names. Multi-device bundles may repeat those keys across tables. In
+    that case resource_usb_id also requires matching VID and PID values.
 
     Returns the matches and judges none of them, because "no file carries these
     keys" and "several do" are unrelated situations and only the caller knows
@@ -77,7 +85,7 @@ def find_resources_files(root: Path, blob: Blob) -> list[Path]:
             # An updater tree holds unrelated `.resources` files, and a
             # malformed one is not this blob's problem.
             continue
-        if required <= resources.keys():
+        if required <= resources.keys() and _matches_device(resources, blob):
             matches.append(candidate)
     return matches
 
@@ -119,6 +127,8 @@ def _require(blob: Blob, **fields) -> None:
 
 def assemble(resources: dict[str, object], blob: Blob) -> bytes:
     """Rebuild `blob`'s image from an already-read resource table."""
+    if not _matches_device(resources, blob):
+        raise AssembleError(f"resource VID/PID does not match {blob.resource_usb_id}")
     if blob.encoding is BlobEncoding.INTEL_HEX_LINES:
         return _assemble_intel_hex(resources, blob)
     if blob.encoding is BlobEncoding.CONCAT_SECTORS:

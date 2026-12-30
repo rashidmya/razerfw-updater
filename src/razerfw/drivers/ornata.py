@@ -426,6 +426,8 @@ class OrnataDriver(StandardDriver):
         against the index entry before writing anything.
         """
         response = self._dfu_transact(COMMAND_ID_IDENTIFY, data_size=9)
+        if response.data_size < 9:
+            raise DriverError("short DFU Identify response")
         return (response.arguments[7] << 8) | response.arguments[8]
 
     def program(self, address: int, chunk: bytes) -> None:
